@@ -20,11 +20,14 @@ button{background:var(--btn);color:#fff;border:0;border-radius:10px;padding:14px
 </head>
 <body>
 <div id="home">
+  <h2 id="name">TG xizmatlari</h2><div id="stats"></div>
+  <p id="admin" hidden><button onclick="location.href='https://t.me/Insofliy_bot?start=panel'">👑 Admin boshqaruvi</button></p>
   <h3>O‘yinlar</h3>
   <div class="grid">
     <button onclick="start('chess',true)">♞ Shaxmat (bot)</button><button onclick="start('chess',false)">♞ Do‘st bilan</button>
     <button onclick="start('dama',true)">⚪ Shashka (bot)</button><button onclick="start('dama',false)">⚪ Do‘st bilan</button>
   </div>
+  <p><button onclick="location.href='oyinlar.html'+location.hash">🎲 Yana 20 ta o‘yin</button></p>
   <div id="sections"></div>
 </div>
 <div id="game" hidden>
@@ -134,6 +137,14 @@ function draw(){
   });
   $('status').textContent=over||(turn==='w'?'Oq yuradi':'Qora yuradi');
 }
+</script>
+<script>
+fetch('config.json?'+Date.now()).then(r=>r.json()).then(c=>{
+  if(c.fon&&c.fon!=='-'){document.body.style.minHeight='100vh';document.body.style.background=c.fon.endsWith('.jpg')?`url(${c.fon}) center/cover fixed`:c.fon}
+  const s=document.getElementById('stats');if(s)s.textContent=`👥 Aktiv: ${c.active} | Jami: ${c.total}`;
+  const n=document.getElementById('name');if(n&&c.nom)n.textContent=c.nom;
+}).catch(()=>{});
+if(new URLSearchParams(location.search).has('admin')){const a=document.getElementById('admin');if(a)a.hidden=false}
 </script>
 </body>
 </html>
