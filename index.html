@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TG xizmatlari</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<style>
+:root{--bg:var(--tg-theme-bg-color,#fff);--fg:var(--tg-theme-text-color,#111);--btn:var(--tg-theme-button-color,#2b7cd3)}
+body{margin:0;padding:12px;font-family:sans-serif;background:var(--bg);color:var(--fg);text-align:center}
+button{background:var(--btn);color:#fff;border:0;border-radius:10px;padding:14px;font-size:16px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#board{display:grid;grid-template-columns:repeat(8,1fr);max-width:440px;margin:10px auto}
+.c{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:min(9vw,40px);background:#f0d9b5;color:#000}
+.d{background:#b58863}.s{background:#7fa650}.m{box-shadow:inset 0 0 0 4px #3a7}
+.p{width:76%;height:76%;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px;border:2px solid #777}
+.w{background:#fff;color:#000}.b{background:#222;color:#fff}
+</style>
+</head>
+<body>
+<div id="home">
+  <h3>O‘yinlar</h3>
+  <div class="grid">
+    <button onclick="start('chess',true)">♞ Shaxmat (bot)</button><button onclick="start('chess',false)">♞ Do‘st bilan</button>
+    <button onclick="start('dama',true)">⚪ Shashka (bot)</button><button onclick="start('dama',false)">⚪ Do‘st bilan</button>
+  </div>
+  <div id="sections"></div>
+</div>
+<div id="game" hidden>
+  <b id="status"></b><div id="board"></div>
+  <button onclick="start(mode,vsBot)">Qaytadan</button> <button onclick="home()">Orqaga</button>
+</div>
+<script>
+const BOT='Insofliy_bot', $=id=>document.getElementById(id), tg=window.Telegram&&Telegram.WebApp;
+if(tg){tg.ready();tg.expand()}
+const GROUPS={
+  '🎞 Media':[['kino','🎬 Kino'],['qidirish','🔎 Kino qidirish'],['qoshiq','🎵 Qo‘shiq']],
+  '🛒 TG xizmatlari':[['stars','⭐ Stars'],['premium','💎 Premium'],['raqam','📱 Raqam']],
+  '🧠 Aqlli vositalar':[['ai','🤖 AI'],['tarjimon','🌐 Tarjimon'],['rasm','🎨 Rasm'],['ovoz','🎤 Ovozdan matn'],['qr','📱 QR kod'],['pdf','📄 PDF']],
+  '👤 Hisobim':[['balans','💰 Balans'],['bonus','🎁 Bonus'],['referal','👥 Referal'],['foydali','ℹ️ Foydali'],['admin','🆘 Admin']]
+};
+for(const [title,items] of Object.entries(GROUPS)){
+  const h=document.createElement('h3'),g=document.createElement('div');h.textContent=title;g.className='grid';
+  for(const [key,name] of items){
+    const b=document.createElement('button');b.textContent=name;
+    b.onclick=()=>{const u=`https://t.me/${BOT}?start=${key}`;if(tg&&tg.initData){tg.openTelegramLink(u);tg.close()}else location.href=u};
+    g.appendChild(b);
+  }
+  $('sections').append(h,g);
+}
+let mode,vsBot,chess,D,turn,sel,chain,over,timer;
+function home(){clearTimeout(timer);$('game').hidden=true;$('home').hidden=false}
+function start(m,bot){
+  clearTimeout(timer);mode=m;vsBot=bot;sel=null;chain=null;over='';turn='w';
+  if(m==='chess')chess=new Chess();
+  else D=Array.from({length:64},(_,i)=>{const r=i>>3,dark=(r+i%8)%2;return dark&&r<3?{c:'b'}:dark&&r>4?{c:'w'}:null});
+  $('home').hidden=true;$('game').hidden=false;draw();
+}
+const sq=i=>'abcdefgh'[i%8]+(8-(i>>3));
+// Shashka yurishlari: urish majburiy
+function pieceMoves(i){
+  const p=D[i],r=i>>3,c=i%8,caps=[],steps=[];
+  for(const [dr,dc] of [[1,1],[1,-1],[-1,1],[-1,-1]]){
+    let y=r+dr,x=c+dc,enemy=null;
+    while(y>=0&&y<8&&x>=0&&x<8){
+      const j=y*8+x,q=D[j];
+      if(q){if(q.c===p.c||enemy!==null)break;enemy=j}
+      else if(enemy!==null){caps.push({from:i,to:j,cap:enemy});if(!p.k)break}
+      else{if(p.k||dr===(p.c==='w'?-1:1))steps.push({from:i,to:j});if(!p.k)break}
+      if(!p.k&&enemy===null)break;
+      y+=dr;x+=dc;
+    }
+  }
+  return {caps,steps};
+}
+function damaMoves(){
+  if(chain!==null)return pieceMoves(chain).caps;
+  const all=D.map((p,i)=>p&&p.c===turn?pieceMoves(i):null).filter(Boolean);
+  const caps=all.flatMap(a=>a.caps);return caps.length?caps:all.flatMap(a=>a.steps);
+}
+function legal(){
+  if(mode==='dama')return damaMoves();
+  const idx=s=>(8-s[1])*8+s.charCodeAt(0)-97;
+  return chess.moves({verbose:true}).map(m=>({...m,from:idx(m.from),to:idx(m.to)}));
+}
+function play(m){
+  if(mode==='chess'){
+    chess.move({from:sq(m.from),to:sq(m.to),promotion:'q'});turn=chess.turn();sel=null;
+    if(chess.in_checkmate())over=(turn==='w'?'Qora':'Oq')+' yutdi! Mot';else if(chess.game_over())over='Durang';
+  }else{
+    const p=D[m.from];D[m.to]=p;D[m.from]=null;
+    if(m.cap!==undefined)D[m.cap]=null;
+    if((m.to>>3)===(p.c==='w'?0:7))p.k=true;
+    if(m.cap!==undefined&&pieceMoves(m.to).caps.length){chain=m.to;sel=m.to}
+    else{chain=null;sel=null;turn=turn==='w'?'b':'w';if(!damaMoves().length)over=(turn==='w'?'Qora':'Oq')+' yutdi!'}
+  }
+  draw();
+  if(vsBot&&turn==='b'&&!over)timer=setTimeout(botMove,500);
+}
+function botMove(){
+  const V={p:1,n:3,b:3,r:5,q:9,k:0};
+  const score=m=>{
+    let s=Math.random();
+    if(mode==='chess'){
+      if(m.captured)s+=V[m.captured]*10;
+      chess.move(m.san);
+      if(chess.in_checkmate())s+=1000;
+      else if(chess.moves({verbose:true}).some(x=>x.to===sq(m.to)))s-=V[m.piece]*10;
+      chess.undo();
+    }else if((m.to>>3)===7)s+=2;
+    return s;
+  };
+  const list=legal().map(m=>[score(m),m]).sort((a,b)=>b[0]-a[0]);
+  if(list.length)play(list[0][1]);
+}
+function tap(i){
+  if(over||(vsBot&&turn==='b'))return;
+  const moves=legal(),m=moves.find(x=>x.from===sel&&x.to===i);
+  if(m)return play(m);
+  if(chain===null)sel=moves.some(x=>x.from===i)?i:null;
+  draw();
+}
+function draw(){
+  const moves=over?[]:legal(),cells=mode==='chess'?chess.board().flat():D;
+  const G={p:'♟',n:'♞',b:'♝',r:'♜',q:'♛',k:'♚'};
+  $('board').innerHTML='';
+  cells.forEach((p,i)=>{
+    const d=document.createElement('div');
+    d.className='c'+(((i>>3)+i%8)%2?' d':'')+(i===sel?' s':'')+(moves.some(m=>m.from===sel&&m.to===i)?' m':'');
+    if(p&&mode==='chess'){d.textContent=G[p.type]+'\uFE0E';d.style.color=p.color==='w'?'#fff':'#000';d.style.textShadow=p.color==='w'?'0 0 3px #000':'none'}
+    else if(p)d.innerHTML=`<div class="p ${p.c}">${p.k?'★':''}</div>`;
+    d.onclick=()=>tap(i);$('board').appendChild(d);
+  });
+  $('status').textContent=over||(turn==='w'?'Oq yuradi':'Qora yuradi');
+}
+</script>
+</body>
+</html>
